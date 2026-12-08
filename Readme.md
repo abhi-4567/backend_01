@@ -6,38 +6,44 @@
 
 VideoNet provides the backend building blocks for user accounts, video management, channel subscriptions, and community interactions.
 
-· [Model Link](https://app.eraser.io/workspace/YtPqZ1VogxGy1jzIDkzj)
-
+**Model:** [Open the Eraser data model](https://app.eraser.io/workspace/YtPqZ1VogxGy1jzIDkzj)
 
 </div>
 
 ---
 
+## Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Technology stack](#technology-stack)
+- [Architecture](#architecture)
+- [Getting started](#getting-started)
+- [API reference](#api-reference)
+- [Testing the API](#testing-the-api)
+- [Security considerations](#security-considerations)
+- [Possible improvements](#possible-improvements)
+
 ## Overview
 
 **VideoNet** is a backend project for a video-sharing application. It focuses on the server-side functionality behind a platform where users can manage accounts, publish video content, subscribe to channels, and interact with content.
 
-The codebase uses a modular backend structure to separate routing, request processing, business logic, and database operations. The API can be connected to a frontend application or tested directly with an HTTP client such as Postman.
-
-
+The codebase separates routing, request processing, business logic, and database operations. At present, the user and video route groups are mounted in the Express app; route modules for comments, likes, playlists, subscriptions, tweets, dashboard, and health check are also present but are not mounted yet.
 ## Features
 
 ### User accounts and authentication
-- User registration and login workflows, where implemented.
+- User registration and login workflows.
 - Password hashing using bcrypt.
-- JWT-based authentication and protected routes, where configured.
-- User profile details and profile-image handling, depending on the implementation.
+- JWT-based authentication and protected routes.
+- User profile details, profile-image handling, password changes, and watch history.
 
 ### Video management
-- Create and retrieve video records through API endpoints.
+- Publish, retrieve, update, delete, and change the publication status of videos.
 - Store video metadata such as titles, descriptions, and publication details.
-- Support media upload workflows using Multer and Cloudinary when configured.
+- Upload video files and thumbnails through Multer to Cloudinary.
 
 ### Channel and community interactions
-- Subscribe to and unsubscribe from channels.
-- Like-related interactions.
-- Comments and replies.
-- Playlist and video organization features, where implemented.
+- Route modules are available for channel subscriptions, likes, comments, tweets, and playlists; these are not currently exposed by the app because their routers are not mounted.
 
 ### Backend foundations
 - REST API routing with Express.
@@ -60,7 +66,7 @@ The codebase uses a modular backend structure to separate routing, request proce
 | [Cloudinary](https://cloudinary.com/) | Cloud media storage | [Documentation](https://cloudinary.com/documentation) |
 | [Postman](https://www.postman.com/) | API testing | [Website](https://www.postman.com/) |
 
-Check [`package.json`](https://github.com/abhi-4567/videonet/blob/main/package.json) for the dependencies and scripts used by your current repository.
+See [`package.json`](https://github.com/abhi-4567/backend_01/blob/main/package.json) for the dependencies and available scripts.
 
 ## Architecture
 
@@ -106,11 +112,9 @@ Explore the [VideoNet data model](https://app.eraser.io/workspace/YtPqZ1VogxGy1j
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/abhi-4567/videonet.git
-cd videonet
+git clone https://github.com/abhi-4567/backend_01.git
+cd backend_01
 ```
-
-If the GitHub repository has not been renamed to `videonet`, replace the URL and folder name above with your current repository details.
 
 ### 2. Install dependencies
 
@@ -120,24 +124,12 @@ npm install
 
 ### 3. Configure environment variables
 
-Create a `.env` file in the project root. If your repository contains an example environment file such as `.env.sample`, copy it first:
+Create a `.env` file in the project root with the variables used by the application:
 
-```bash
-cp .env.sample .env
-```
-
-On Windows PowerShell:
-
-```powershell
-Copy-Item .env.sample .env
-```
-
-Use the variable names expected by your source code. A typical configuration may look like this:
-
-```dotenv
+```env
 PORT=8000
-MONGODB_URI=your_mongodb_connection_string
 CORS_ORIGIN=http://localhost:3000
+MONGODB_URI=mongodb://127.0.0.1:27017
 
 ACCESS_TOKEN_SECRET=replace_with_a_long_random_secret
 ACCESS_TOKEN_EXPIRY=1d
@@ -149,25 +141,54 @@ CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-These are example values and variable names, not a guarantee that every one is used by this repository. Check your environment sample and application code before running the server.
+`MONGODB_URI` should be the MongoDB server/cluster URI without a database name; the application appends `/videotube`. Cloudinary credentials are needed for registration avatars and video uploads. `CORS_ORIGIN` should be the exact origin of your frontend.
 
 **Security:** Never commit your real `.env` file, database credentials, JWT secrets, or Cloudinary API secret.
 
 ### 4. Start the server
 
-Check the scripts in `package.json`. If a development script named `dev` exists, run:
-
 ```bash
 npm run dev
 ```
 
-Otherwise, use the start command defined by your project. If the configured port is `8000`, the local server will typically be available at `http://localhost:8000`.
+The development script loads `.env` and starts the server on `http://localhost:8000` by default (or the port set in `PORT`).
+
+## API reference
+
+All routes below are prefixed with `http://localhost:8000/api/v1`. Requests to `/video` require authentication. User routes marked **Auth** require the access token provided at login, sent either as the `accessToken` cookie or an `Authorization: Bearer <token>` header.
+
+### Users — `/users`
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | `/register` | Public | Register a user; multipart fields include required `avatar` and optional `coverImage`. |
+| POST | `/login` | Public | Log in with `username` or `email` and `password`. |
+| POST | `/refresh-token` | Public | Refresh the access token using the refresh-token cookie or request body. |
+| POST | `/logout` | Auth | Log out and clear authentication cookies. |
+| POST | `/change-password` | Auth | Change the current user's password. |
+| GET | `/current-user` | Auth | Get the authenticated user's profile. |
+| PATCH | `/update-account` | Auth | Update `fullName` and `email`. |
+| PATCH | `/avatar` | Auth | Upload a new `avatar` image. |
+| PATCH | `/cover-image` | Auth | Upload a new `coverImage`. |
+| GET | `/c/:username` | Auth | Get a channel profile. |
+| GET | `/history` | Auth | Get the authenticated user's watch history. |
+
+### Videos — `/video`
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/` | List published videos. Supports `limit`, `query`, `sortBy`, `sortType`, and `userId`; `page` is accepted but pagination is not currently applied. |
+| POST | `/` | Publish a video using multipart fields `videoFile`, `thumbnail`, `title`, and `description`. |
+| GET | `/:videoId` | Get a video by ID. |
+| PATCH | `/:videoId` | Update video details and thumbnail. |
+| DELETE | `/:videoId` | Delete a video. |
+| PATCH | `/toggle/publish/:videoId` | Toggle a video's published status. |
+
+> **Note:** API behavior is still under development. The routes listed above reflect the route wiring in the current app; other route modules need to be mounted in `src/app.js` before they can be called.
 
 ## Testing the API
 
-Use [Postman](https://www.postman.com/) or another HTTP client to send requests to the routes defined in the repository.
-
-The base path and exact endpoint names depend on how the routes are mounted in the Express application. Check the route files before relying on a particular URL.
+Use [Postman](https://www.postman.com/) or another HTTP client to call the endpoints above. Import or create requests using `http://localhost:8000/api/v1` as the base URL, then use the actual port configured in `PORT`.
 
 Suggested testing sequence:
 
@@ -175,8 +196,7 @@ Suggested testing sequence:
 2. Log in and inspect the returned response, token, or cookies.
 3. Send a request to a protected route with the required credentials.
 4. Create or retrieve a video record.
-5. Test a subscription or engagement operation if that route is implemented.
-6. Try invalid input and unauthenticated requests to review error handling.
+5. Try invalid input and unauthenticated requests to review error handling.
 
 Use test accounts and sample media. Avoid sharing real access tokens or private credentials in screenshots.
 
@@ -212,7 +232,7 @@ These are ideas for future development, not claims about existing functionality:
 
 ## Useful links
 
-- **VideoNet repository:** [github.com/abhi-4567/videonet](https://github.com/abhi-4567/videonet)
+- **VideoNet repository:** [github.com/abhi-4567/backend_01](https://github.com/abhi-4567/backend_01)
 - **Data model:** [Open the Eraser workspace](https://app.eraser.io/workspace/YtPqZ1VogxGy1jzIDkzj)
 - **Node.js:** [nodejs.org](https://nodejs.org/)
 - **Express:** [expressjs.com](https://expressjs.com/)
@@ -221,7 +241,7 @@ These are ideas for future development, not claims about existing functionality:
 - **Cloudinary:** [cloudinary.com](https://cloudinary.com/)
 - **Postman:** [postman.com](https://www.postman.com/)
 
-THIS PROJECT WAS BUILT WITH THE HELP OF CHAI AUR CODE PLATFORM 
+This project was built with the help of the Chai aur Code platform.
 
 ---
 
